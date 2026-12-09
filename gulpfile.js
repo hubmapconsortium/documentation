@@ -62,6 +62,8 @@ function html() {
         .pipe(gulp.dest('docs/_includes/'))
 }
 
+gulp.task('html-layouts', html)
+
 function html2() {
     return gulp
         .src(['./src/pug/docs/**/*.pug'])
@@ -74,12 +76,7 @@ function html2() {
         .pipe(gulp.dest('docs/'))
 }
 
-function htmlPages(){
-    html()
-    html2()
-}
-
-gulp.task('html-pages', htmlPages)
+gulp.task('html-pages', html2)
 
 function css() {
     return gulp
@@ -113,7 +110,7 @@ exports.default = function () {
 // Site search 
 const fs = require('fs');
 const path = require('path');
-const { DOMParser } = require('xmldom')
+const { DOMParser } = require('@xmldom/xmldom');
 let marked = {}
 let searchDict = {}
 
@@ -132,11 +129,14 @@ function createIndex(path, statsSync) {
     fs.readFile(path, 'utf8', (err, data) => {
         try {
             let htmlString = data
+            const parser = new DOMParser();
+            let doc
             if (path.indexOf('.md') > -1) {
                 htmlString = marked.parse(data)
+                doc = parser.parseFromString(`<div>${htmlString}</div>`, 'text/html');
+            } else {
+                doc = parser.parseFromString(htmlString, 'text/html');
             }
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(htmlString, 'text/html');
             if (!doc) return;
             
             const headerTags = ['h1', 'h2', 'h3', 'h4']
@@ -171,7 +171,7 @@ function createIndex(path, statsSync) {
 function getAllFilesRecursively(directoryPath) {
     let filePaths = [];
     const filesAndFolders = fs.readdirSync(directoryPath);
-    const excludedNames = ['_site', '_layouts', '.sass-cache', 'js', ];
+    const excludedNames = ['_site', '_layouts', '_includes', '.sass-cache', 'js', ];
     const filteredContents = filesAndFolders.filter(item => !excludedNames.includes(item));
 
     for (const item of filteredContents) {
