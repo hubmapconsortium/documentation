@@ -4,9 +4,10 @@ const concat = require('gulp-concat')
 const plumber = require('gulp-plumber')
 const pug = require('gulp-pug')
 const lang = require('./docs/lang/en.json')
-const stylus = require('gulp-stylus')
+const stylus = require('stylus')
 const header = require('gulp-header')
 const { exec } = require('child_process')
+const { Transform } = require('stream')
 
 const pkg = require('./package.json')
 const banner = [
@@ -62,6 +63,8 @@ function html() {
         .pipe(gulp.dest('docs/_includes/'))
 }
 
+gulp.task('html-layouts', html)
+
 function html2() {
     return gulp
         .src(['./src/pug/docs/**/*.pug'])
@@ -74,18 +77,30 @@ function html2() {
         .pipe(gulp.dest('docs/'))
 }
 
-function htmlPages(){
-    html()
-    html2()
-}
+gulp.task('html-pages', html2)
 
-gulp.task('html-pages', htmlPages)
+function compileStylus(options = {}) {
+  return new Transform({
+    objectMode: true,
+    transform(file, enc, callback) {
+      if (file.isNull()) return callback(null, file);
+      
+      stylus(file.contents.toString(), { filename: file.path, ...options })
+        .render((err, css) => {
+          if (err) return callback(err);
+          file.contents = Buffer.from(css);
+          file.extname = '.css';
+          callback(null, file);
+        });
+    }
+  });
+}
 
 function css() {
     return gulp
         .src('./src/styles/main.styl')
         .pipe(
-            stylus({
+            compileStylus({
                 compress: true
             })
         )
@@ -113,7 +128,7 @@ exports.default = function () {
 // Site search 
 const fs = require('fs');
 const path = require('path');
-const { DOMParser } = require('xmldom')
+const { DOMParser } = require('@xmldom/xmldom');
 let marked = {}
 let searchDict = {}
 
@@ -132,11 +147,14 @@ function createIndex(path, statsSync) {
     fs.readFile(path, 'utf8', (err, data) => {
         try {
             let htmlString = data
+            const parser = new DOMParser();
+            let doc
             if (path.indexOf('.md') > -1) {
                 htmlString = marked.parse(data)
+                doc = parser.parseFromString(`<div>${htmlString}</div>`, 'text/html');
+            } else {
+                doc = parser.parseFromString(htmlString, 'text/html');
             }
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(htmlString, 'text/html');
             if (!doc) return;
             
             const headerTags = ['h1', 'h2', 'h3', 'h4']
@@ -171,7 +189,7 @@ function createIndex(path, statsSync) {
 function getAllFilesRecursively(directoryPath) {
     let filePaths = [];
     const filesAndFolders = fs.readdirSync(directoryPath);
-    const excludedNames = ['_site', '_layouts', '.sass-cache', 'js', ];
+    const excludedNames = ['_site', '_layouts', '_includes', '.sass-cache', 'js', ];
     const filteredContents = filesAndFolders.filter(item => !excludedNames.includes(item));
 
     for (const item of filteredContents) {

@@ -3,22 +3,28 @@
   "version": "0.1.0",
   "homepage": "https://docs.hubmapconsortium.org/",
   "private": true,
-  "devDependencies": {
-    "@babel/cli": "^7.19.3",
-    "@babel/core": "^7.20.2",
-    "@babel/preset-env": "^7.20.2",
+   "devDependencies": {
+    "@babel/core": "^8.1.5",
+    "@babel/preset-env": "^8.1.5",
     "babel-polyfill": "^6.26.0",
-    "concurrently": "^7.6.0",
-    "gulp": "^4.0.2",
-    "gulp-babel": "^8.0.0",
+    "brace-expansion": ">=1.1.21",
+    "concurrently": "^10.1.0",
+    "gulp": "^5.0.1",
+    "gulp-babel": "^8.1.0",
     "gulp-concat": "^2.6.1",
+    "gulp-header": "^2.0.12",
     "gulp-plumber": "^1.2.1",
     "gulp-pug": "^5.0.0",
-    "loglevel": "^1.8.1",
-    "prettier": "^2.8.1",
-    "pug": "^3.0.2",
-    "serve": "^14.1.2",
-    "stylus": "^0.59.0"
+    "loglevel": "^1.9.2",
+    "picomatch": ">=2.3.2",
+    "prettier": "^3.10.2",
+    "pug": "^3.0.4",
+    "serve": "^14.2.8",
+    "stylus": "^0.63.0"
+  },
+  "overrides": {
+    "glob": ">=14.0.6",
+    "minimatch": ">=11.0.8"
   },
   "scripts": {
     "js": "gulp js && cp docs/js/main.js docs/_site/js/main.js",
@@ -36,9 +42,7 @@
     "trailingComma": "none"
   },
   "dependencies": {
-    "gulp-header": "^2.0.9",
-    "gulp-stylus": "^3.0.0",
-    "marked": "^17.0.1",
-    "xmldom": "^0.6.0"
+    "@xmldom/xmldom": "^0.9.12",
+    "marked": "^18.4.1"
   }
 }
