@@ -22,9 +22,9 @@ For an example of how to use the `produce-clt-manifest` option (described below)
    - `donors` See the [Donor Schema](schema-donor.html) for the list of queryable Donor parameters.
    - `samples` See the [Sample Schema](schema-sample.html) for the list of queryable Sample parameters.
    - `datasets` See the [Dataset Schema](schema-dataset.html) for the list of queryable Dataset parameters.
- - attribute value pairs specify query parameters i.e `attribute-name=value`. At least one pair must be provided, with the upper limit based on maximum URL length.  Multiple pairs are either all joined with `&` (an AND search) or all joined with `|` (an OR search). See [Combining search parameters: AND and OR](#combining-search-parameters-and-and-or).  An attribute name can only be included once in the attribute value pairs of an AND search.  In an OR search an attribute name can be repeated.  A request with no pairs matches every entity of the entity type, which will typically exceed the [limit on the number of matches](#limit-on-the-number-of-matches).
+ - attribute value pairs specify query parameters i.e `attribute-name=value`. The upper limit on query parameters is based on maximum URL length.  Multiple pairs are either all joined with `&` (an AND search) or all joined with `|` (an OR search). See [Combining search parameters: AND and OR](#combining-search-parameters-and-and-or).  An attribute name can only be included once in the attribute value pairs of an AND search.  In an OR search an attribute name can be repeated.  A request with no pairs matches every entity of the entity type, which will typically exceed the [limit on the number of matches](#limit-on-the-number-of-matches).
 Example call: `/param-search/datasets?dataset_type=CODEX&status=Published` will return all datasets of type CODEX that are published.
- - The optional endpoint parameter `produce-clt-manifest=true` is actually a command and is not part of the QDSL query posted to ElasticSearch. The command will cause a list of unique dataset ids for each dataset matching the query in the format of a manifest.  The manifest is directly usable by the [HuBMAP Command Line Transfer Tool](../clt/index.html) to download the full datasets via the HuBMAP Globus Endpoint. The typical JSON of ElasticSearch Documents of matching entities will not be included.  `produce-clt-manifest=true` can be anywhere in the request parameters, joined with `&` or with `|`, and will be processed correctly.
+ - The optional endpoint parameter `produce-clt-manifest=true` is actually a command and is not part of the QDSL query posted to Elasticsearch. The command will cause a list of unique dataset ids for each dataset matching the query in the format of a manifest.  The manifest is directly usable by the [HuBMAP Command Line Transfer Tool](../clt/index.html) to download the full datasets via the HuBMAP Globus Endpoint. The typical JSON of Elasticsearch Documents of matching entities will not be included.  `produce-clt-manifest=true` can be anywhere in the request parameters, joined with `&` or with `|`, and will be processed correctly.
 
 The parameter names can be top level or nested attributes from any of the entities.  For example `/param-search/datasets?dataset_type=CODEX` queries the top level Dataset attribute `dataset_type`, whereas `/param-search/datasets?metadata.is_targeted=Yes` queries the `is_targeted` attribute that is nested under `metadata`.  Attribute names are case sensitive.  An attribute name that is not in the search index returns an HTTP `400` response. See [HTTP Responses](#http-responses).
 
@@ -42,7 +42,7 @@ A value of the form `low..high` searches for attribute values from `low` to `hig
  - Either end of the range can be left out, but one is needed. `files.size=1000000..` matches Datasets that have a file of 1,000,000 bytes or more. `created_timestamp=..2023-12-31` matches Datasets created up to the end of December 31, 2023.
  - A single value without `..` is an exact match, not a range.
  - A range can be used in an AND search or in an OR search like any other value, for example `created_timestamp=2024-01-01..2024-01-31&dataset_type=CODEX`.
- - Only attributes that the search index stores as numbers or as timestamps accept a range.  Asking for a range of any other attribute returns an HTTP `400`.  Please note many attributes that look numeric are stored as text and cannot be searched by range.  For example `metadata.thickness_value` and `metadata.warm_ischemia_time_value` are text attributes in ElasticSearch Documents.
+ - Only attributes that the search index stores as numbers or as timestamps accept a range.  Asking for a range of any other attribute returns an HTTP `400`.  Please note many attributes that look numeric are stored as text and cannot be searched by range.  For example `metadata.thickness_value` and `metadata.warm_ischemia_time_value` are text attributes in Elasticsearch Documents.
  - Timestamp attributes are `created_timestamp`, `last_modified_timestamp` and `published_timestamp`, and the same three attributes nested under the related entities, such as `origin_samples.created_timestamp` and `donor.last_modified_timestamp`.
  - Numeric attributes include `files.size`, `metadata.ablation_frequency_value`, and `ingest_metadata.segmentation_metadata.ACVF`, `.Mean_SNZ` and `.QualityScore`.  Searches made with a consortium login can also use `metadata.file_row`.  The numeric and timestamp attribute types are verified in the search index and can change as new kinds of data are added.
  - A boolean attribute, such as `contains_human_genetic_sequences`, `files.is_data_product` or `files.is_qa_qc`, is searched with the exact value `true` or `false` in any letter case, and takes no range.
@@ -65,15 +65,15 @@ The value of a timestamp attribute is stored as the number of milliseconds since
  - These are the only forms that are specified.  The service reads dates with the date functions of the version of Python that it runs, so other forms that resemble ISO 8601 may work with one version of Python and not another.  Such forms are not assured of working now or in the future.  Use the forms above.
 
 ### Limit on the number of matches
-The JSON body returned by a parameterized search is capped below 500 matches.  A search that matches 500 or more ElasticSearch Documents is refused with response code `422` and and error message in the JSON body.  Broad searches, such as only specifying`status=Published`, will typically exceed the match cap.
+The JSON body returned by a parameterized search is capped below 500 matches.  A search that matches 500 or more Elasticsearch Documents is refused with response code `422` and an error message in the JSON body.  Broad searches, such as only specifying `status=Published`, will typically exceed the match cap.
 
-Responses are also limited to less than 10Mb, which may occur even though fewer than 500 ElasticSearch documents are returned as matches.  This will result in an HTTP 303 code, and response body will be a URL to follow to retrieve the results from an AWS S3 Bucket.
+Responses are also limited to less than 10MB, which may occur even though fewer than 500 Elasticsearch documents are returned as matches.  This will result in an HTTP 303 code, and response body will be a URL to follow to retrieve the results from an AWS S3 Bucket.
 
 There is no paging mechanism to retrieve results, as the more powerful /search endpoint supports.
 
 ### HTTP Responses
 Response Code: `200`:
-When at least one entity matches the query, a 200 HTTP response code and response body are returned.  If the query parameter `produce-clt-manifest=true` was part of the request, the response body will be a list of ids of all matching datasets, one per line.  Otherwise, the response body will be a json array of all ElasticSearch Documents matching the query parameters.
+When at least one entity matches the query, a 200 HTTP response code and response body are returned.  If the query parameter `produce-clt-manifest=true` was part of the request, the response body will be a list of ids of all matching datasets, one per line.  Otherwise, the response body will be a json array of all Elasticsearch Documents matching the query parameters.
 
 A query which matches nothing will return a `404` response if `produce-clt-manifest=true`.  Otherwise, it will return a 200 with an empty json array.
 
@@ -81,7 +81,7 @@ Response Code `204`:
 Specific to `produce-clt-manifest=true` queries, this code is returned when there are no Datasets to put in the manifest because any matched documents were for another entity type e.g. Samples.
 
 Response Code: `303`:
-HTTP responses which are too large for the AWS Gateway to return (10Mb or more) are put in an AWS S3 Bucket for retrieval.  An 303 HTTP response code will be returned with the redirect URL where the query can be retrieved as the response body. Note that, for the `/param-search` endpoint, the JSON in the S3 Bucket will still have fewer matches than the [limit](#limit-on-the-number-of-matches).  Also note, the URL is designed to expire after an hour.
+HTTP responses which are too large for the AWS Gateway to return (10MB or more) are put in an AWS S3 Bucket for retrieval.  A 303 HTTP response code will be returned with the redirect URL where the query can be retrieved as the response body. Note that, for the `/param-search` endpoint, the JSON in the S3 Bucket will still have fewer matches than the [limit](#limit-on-the-number-of-matches).  Also note, the URL is designed to expire after an hour.
 
 Response Code `400`:
 The request cannot be turned into a search.  The response body is JSON with the explanation in its `error` property.
@@ -90,12 +90,12 @@ Response Code `404`:
 When `produce-clt-manifest=true` is included and no entities match the query, a 404 HTTP response code is returned.
 
 Response Code `422`:
-The search found 500 or more matching Documents in ElasticSearch.  The response body JSON will contain an `error` property indicating the search should be narrowed.  See [Limit on the number of matches](#limit-on-the-number-of-matches).
+The search found 500 or more matching Documents in Elasticsearch.  The response body JSON will contain an `error` property indicating the search should be narrowed.  See [Limit on the number of matches](#limit-on-the-number-of-matches).
 
 Response Code `504`:
-If an HTTP response with ElasticSearch query results cannot be returned within the time limitations of the AWS Gateway, an HTTP 504 code will be the response.  Try refining your query.
+If an HTTP response with Elasticsearch query results cannot be returned within the time limitations of the AWS Gateway, an HTTP 504 code will be the response.  Try refining your query.
 
-Each document in the `entities` indices contains information about one Dataset entity.  The structure of these documents is described below.
+Each document in the `entities` indices contains information about one entity in a Dataset.  The structure of these documents is described below.
 
 ## Examples:
 ---
