@@ -67,7 +67,7 @@ The value of a timestamp attribute is stored as the number of milliseconds since
 ### Limit on the number of matches
 The JSON body returned by a parameterized search is capped below 500 matches.  A search that matches 500 or more Elasticsearch Documents is refused with response code `422` and an error message in the JSON body.  Broad searches, such as only specifying `status=Published`, will typically exceed the match cap.
 
-Responses are also limited to less than 10MB, which may occur even though fewer than 500 Elasticsearch documents are returned as matches.  This will result in an HTTP 303 code, and response body will be a URL to follow to retrieve the results from an AWS S3 Bucket.
+Responses are also limited to less than 10MB, which may occur even though fewer than 500 Elasticsearch documents are returned as matches.  This will result in an HTTP 303 code, and the response body will be a URL to follow to retrieve the results from an AWS S3 Bucket.
 
 There is no paging mechanism to retrieve results, as the more powerful /search endpoint supports.
 
