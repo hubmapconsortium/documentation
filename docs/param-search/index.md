@@ -11,20 +11,21 @@ This page documents usage of the `/param-search` endpoint as an alternative to t
 ## Description: 
 The `/param-search/<entity-type>` endpoint of the [HuBMAP Search API service](https://smart-api.info/ui/7aaf02b838022d564da776b03f357158) is a RESTful search interface allowing simple attribute matching by providing attribute value pairs as query parameters at the end of the RESTful URL call.  Multiple query parameters can be provided, either all joined with `&` to "AND" them together, or all joined with `|` to "OR" them together as a query is formed.
 
-For example the URL `https://searchapi.service.endpoint/entity-type?param1=valueA&param2=valueB&param3=valueC` will find all entities of type "entity-type" where entity.param1 equals "valueA" and entity.param2 equals "valueB" and entity.param3 equals "valueC". Alternatively, `https://searchapi.service.endpoint/entity-type?param1=valueA|param1=valueB|param1=valueC` will find all entities of type "entity-type" where entity.param1 equals "valueA", "valueB" or "valueC".  A value can also be a range of a number or a timestamp, as in `param1=valueLOW..valueHIGH`.
+For example the URL `https://search.api.hubmapconsortium.org/v3/entity-type?param1=valueA&param2=valueB&param3=valueC` will find all entities of type "entity-type" where entity.param1 equals "valueA" and entity.param2 equals "valueB" and entity.param3 equals "valueC". Alternatively, `https://search.api.hubmapconsortium.org/v3/entity-type?param1=valueA|param1=valueB|param1=valueC` will find all entities of type "entity-type" where entity.param1 equals "valueA", "valueB" or "valueC".  A value can also be a range of a number or a timestamp, as in `param1=valueLOW..valueHIGH`.
 
 The number of matches a search can return is limited, see [Limit on the number of matches](#limit-on-the-number-of-matches).
 
 For an example of how to use the `produce-clt-manifest` option (described below), see the [Example Query and Download page](data-query-download-example.html)
 
 ### Inputs
- - <entity-type> The type of entity to search for provided as an in-URL resource parameter after the `/param-search/` endpoint name. Note valid entity types are plural:
+ - \<entity-type\> The type of entity to search for provided as an in-URL resource parameter after the `/param-search/` endpoint name. Note valid entity types are plural:
    - `donors` See the [Donor Schema](schema-donor.html) for the list of queryable Donor parameters.
    - `samples` See the [Sample Schema](schema-sample.html) for the list of queryable Sample parameters.
    - `datasets` See the [Dataset Schema](schema-dataset.html) for the list of queryable Dataset parameters.
+     - Note that `datasets` is the only meaningful \<entity-type\> to use with the `produce-clt-manifest` option.  Using it with other \<entity-type\> values will result in an [HTTP 204 Error](#response-code-204)
  - attribute value pairs specify query parameters i.e `attribute-name=value`. The upper limit on query parameters is based on maximum URL length.  Multiple pairs are either all joined with `&` (an AND search) or all joined with `|` (an OR search). See [Combining search parameters: AND and OR](#combining-search-parameters-and-and-or).  An attribute name can only be included once in the attribute value pairs of an AND search.  In an OR search an attribute name can be repeated.  A request with no pairs matches every entity of the entity type, which will typically exceed the [limit on the number of matches](#limit-on-the-number-of-matches).
 Example call: `/param-search/datasets?dataset_type=CODEX&status=Published` will return all datasets of type CODEX that are published.
- - The optional endpoint parameter `produce-clt-manifest=true` is actually a command and is not part of the QDSL query posted to Elasticsearch. The command will cause a list of unique dataset ids for each dataset matching the query in the format of a manifest.  The manifest is directly usable by the [HuBMAP Command Line Transfer Tool](../clt/index.html) to download the full datasets via the HuBMAP Globus Endpoint. The typical JSON of Elasticsearch Documents of matching entities will not be included.  `produce-clt-manifest=true` can be anywhere in the request parameters, joined with `&` or with `|`, and will be processed correctly.
+ - The optional endpoint parameter `produce-clt-manifest=true` is actually a command and is not part of the QDSL query posted to Elasticsearch. The command will cause a list in the format of a manifest of unique Dataset IDs for each Dataset matching the query.  The manifest is directly usable by the [HuBMAP Command Line Transfer Tool](../clt/index.html) to download the full Datasets via the HuBMAP Globus Endpoint. The typical JSON of Elasticsearch Documents of matching entities will not be included.  `produce-clt-manifest=true` can be anywhere in the request parameters, joined with `&` or with `|`, and will be processed correctly.
 
 The parameter names can be top level or nested attributes from any of the entities.  For example `/param-search/datasets?dataset_type=CODEX` queries the top level Dataset attribute `dataset_type`, whereas `/param-search/datasets?metadata.is_targeted=Yes` queries the `is_targeted` attribute that is nested under `metadata`.  Attribute names are case sensitive.  An attribute name that is not in the search index returns an HTTP `400` response. See [HTTP Responses](#http-responses).
 
@@ -72,27 +73,27 @@ Responses are also limited to less than 10MB, which may occur even though fewer 
 There is no paging mechanism to retrieve results, as the more powerful /search endpoint supports.
 
 ### HTTP Responses
-Response Code: `200`:
+#### Response Code: `200`:
 When at least one entity matches the query, a 200 HTTP response code and response body are returned.  If the query parameter `produce-clt-manifest=true` was part of the request, the response body will be a list of ids of all matching datasets, one per line.  Otherwise, the response body will be a json array of all Elasticsearch Documents matching the query parameters.
 
 A query which matches nothing will return a `404` response if `produce-clt-manifest=true`.  Otherwise, it will return a 200 with an empty json array.
 
-Response Code `204`:
+#### Response Code `204`:
 Specific to `produce-clt-manifest=true` queries, this code is returned when there are no Datasets to put in the manifest because any matched documents were for another entity type e.g. Samples.
 
-Response Code: `303`:
+#### Response Code: `303`:
 HTTP responses which are too large for the AWS Gateway to return (10MB or more) are put in an AWS S3 Bucket for retrieval.  A 303 HTTP response code will be returned with the redirect URL where the query can be retrieved as the response body. Note that, for the `/param-search` endpoint, the JSON in the S3 Bucket will still have fewer matches than the [limit](#limit-on-the-number-of-matches).  Also note, the URL is designed to expire after an hour.
 
-Response Code `400`:
+#### Response Code `400`:
 The request cannot be turned into a search.  The response body is JSON with the explanation in its `error` property.
 
-Response Code `404`:
+#### Response Code `404`:
 When `produce-clt-manifest=true` is included and no entities match the query, a 404 HTTP response code is returned.
 
-Response Code `422`:
+#### Response Code `422`:
 The search found 500 or more matching Documents in Elasticsearch.  The response body JSON will contain an `error` property indicating the search should be narrowed.  See [Limit on the number of matches](#limit-on-the-number-of-matches).
 
-Response Code `504`:
+#### Response Code `504`:
 If an HTTP response with Elasticsearch query results cannot be returned within the time limitations of the AWS Gateway, an HTTP 504 code will be the response.  Try refining your query.
 
 Each document in the `entities` indices contains information about one entity in a Dataset.  The structure of these documents is described below.
